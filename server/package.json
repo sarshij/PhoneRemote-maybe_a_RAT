@@ -1,0 +1,16 @@
+{
+  "name": "phone-remote-server",
+  "version": "1.0.0",
+  "description": "Relay server for Phone Remote Control system",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.0.0",
+    "express": "^4.19.2",
+    "uuid": "^9.0.0",
+    "ws": "^8.16.0"
+  }
+}

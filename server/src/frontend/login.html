@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phone Remote Control</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="login-container">
+    <div class="login-card">
+      <h1>Phone Remote</h1>
+      <p class="subtitle">Connect to your phone from anywhere</p>
+
+      <div id="error-msg" class="error-msg"></div>
+
+      <div class="form-group">
+        <label for="server-url">Server URL</label>
+        <input id="server-url" type="text" placeholder="http://localhost:3000" autocomplete="url">
+      </div>
+
+      <div class="form-group">
+        <label for="auth-token">Authentication Token</label>
+        <input id="auth-token" type="password" placeholder="Enter your device token" autocomplete="off">
+      </div>
+
+      <div class="actions">
+        <button id="connect-btn" class="btn btn-primary" onclick="connect()">Connect</button>
+      </div>
+
+      <p style="margin-top:20px;font-size:13px;color:var(--text-dim);text-align:center;">
+        First time? Register your phone from the Android app first.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const savedUrl = localStorage.getItem("serverUrl");
+    const savedToken = localStorage.getItem("authToken");
+    if (savedUrl) document.getElementById("server-url").value = savedUrl;
+    if (savedToken) document.getElementById("auth-token").value = savedToken;
+
+    function connect() {
+      const url = document.getElementById("server-url").value.trim();
+      const token = document.getElementById("auth-token").value.trim();
+      const errorEl = document.getElementById("error-msg");
+
+      errorEl.style.display = "none";
+
+      if (!url) {
+        showError("Server URL is required");
+        return;
+      }
+      if (!token) {
+        showError("Authentication token is required");
+        return;
+      }
+
+      localStorage.setItem("serverUrl", url);
+      localStorage.setItem("authToken", token);
+
+      const btn = document.getElementById("connect-btn");
+      btn.disabled = true;
+      btn.textContent = "Connecting...";
+
+      fetch(url.replace(/\/+$/, "") + "/api/devices?t=" + Date.now(), {
+        headers: { "Authorization": "Bearer " + token }
+      })
+        .then(res => {
+          if (res.ok) return res.json();
+          if (res.status === 404) throw new Error("Server not found. Check the URL.");
+          throw new Error("Authentication failed. Check your token.");
+        })
+        .then(devices => {
+          window.location.href = "/dashboard.html";
+        })
+        .catch(err => {
+          showError(err.message);
+          btn.disabled = false;
+          btn.textContent = "Connect";
+        });
+    }
+
+    function showError(msg) {
+      const el = document.getElementById("error-msg");
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    document.getElementById("server-url").addEventListener("keydown", e => {
+      if (e.key === "Enter") connect();
+    });
+    document.getElementById("auth-token").addEventListener("keydown", e => {
+      if (e.key === "Enter") connect();
+    });
+  </script>
+</body>
+</html>

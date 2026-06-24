@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Remote Control — Phone Remote</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="remote-layout">
+    <!-- Screen Area -->
+    <div class="screen-area" id="screen-area">
+      <canvas id="screen-canvas"></canvas>
+      <div class="fps-display" id="fps-display">0 fps</div>
+      <div class="stream-controls">
+        <select id="fps-select" onchange="setTargetFps(this.value)">
+          <option value="5">5 fps</option>
+          <option value="10">10 fps</option>
+          <option value="15" selected>15 fps</option>
+          <option value="30">30 fps</option>
+        </select>
+        <select id="quality-select" onchange="setQuality(this.value)">
+          <option value="30">Low</option>
+          <option value="60" selected>Medium</option>
+          <option value="85">High</option>
+        </select>
+        <button class="btn btn-small btn-secondary" id="pause-btn" onclick="togglePause()">Pause</button>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-tabs">
+        <button class="sidebar-tab active" data-tab="input" onclick="switchTab('input')">Input</button>
+        <button class="sidebar-tab" data-tab="keyboard" onclick="switchTab('keyboard')">Keyboard</button>
+        <button class="sidebar-tab" data-tab="files" onclick="switchTab('files')">Files</button>
+        <button class="sidebar-tab" data-tab="apps" onclick="switchTab('apps')">Apps</button>
+        <button class="sidebar-tab" data-tab="info" onclick="switchTab('info')">Info</button>
+        <button class="sidebar-tab" data-tab="camera" onclick="switchTab('camera')">Camera</button>
+      </div>
+
+      <div class="sidebar-content" id="sidebar-content">
+        <div class="connection-status disconnected" id="connection-status">
+          <span class="dot"></span>
+          <span id="status-text">Disconnected</span>
+        </div>
+
+        <!-- Input Tab -->
+        <div class="tab-panel active" id="tab-input">
+          <div class="control-grid">
+            <button class="control-btn" onclick="sendCommand('go_back')">
+              <span class="icon">◀</span> Back
+            </button>
+            <button class="control-btn" onclick="sendCommand('go_home')">
+              <span class="icon">●</span> Home
+            </button>
+            <button class="control-btn" onclick="sendCommand('recent_apps')">
+              <span class="icon">☰</span> Recent
+            </button>
+            <button class="control-btn" onclick="sendCommand('power')">
+              <span class="icon">⏻</span> Power
+            </button>
+            <button class="control-btn" onclick="sendCommand('screen_on')">
+              <span class="icon">☀</span> Wake
+            </button>
+            <button class="control-btn" onclick="sendCommand('screen_off')">
+              <span class="icon">🌙</span> Sleep
+            </button>
+            <button class="control-btn" onclick="sendCommand('rotate')">
+              <span class="icon">↻</span> Rotate
+            </button>
+            <button class="control-btn" onclick="sendCommand('volume_up')">
+              <span class="icon">🔊</span> Vol +
+            </button>
+            <button class="control-btn" onclick="sendCommand('volume_down')">
+              <span class="icon">🔉</span> Vol −
+            </button>
+          </div>
+        </div>
+
+        <!-- Keyboard Tab -->
+        <div class="tab-panel" id="tab-keyboard">
+          <div class="keyboard-input-area">
+            <input id="keyboard-input" type="text" placeholder="Type text..." autocomplete="off">
+            <button class="btn btn-primary btn-small" onclick="sendKeyboardText()">Send</button>
+          </div>
+          <div class="special-keys">
+            <button class="special-key" onclick="sendKeyEvent('enter')">Enter</button>
+            <button class="special-key" onclick="sendKeyEvent('tab')">Tab</button>
+            <button class="special-key" onclick="sendKeyEvent('escape')">Esc</button>
+            <button class="special-key" onclick="sendKeyEvent('del')">Del</button>
+            <button class="special-key" onclick="sendKeyEvent('space')">Space</button>
+          </div>
+          <div class="shortcuts-list">
+            <div><span>Go Home</span> <kbd>Ctrl+Shift+H</kbd></div>
+            <div><span>Go Back</span> <kbd>Ctrl+Shift+B</kbd></div>
+            <div><span>Recent Apps</span> <kbd>Ctrl+Shift+R</kbd></div>
+            <div><span>Volume Up</span> <kbd>Ctrl+Shift+↑</kbd></div>
+            <div><span>Volume Down</span> <kbd>Ctrl+Shift+↓</kbd></div>
+            <div><span>Power</span> <kbd>Ctrl+Shift+P</kbd></div>
+          </div>
+        </div>
+
+        <!-- Files Tab -->
+        <div class="tab-panel" id="tab-files">
+          <div class="file-breadcrumb" id="file-breadcrumb">
+            <span onclick="listFiles('/')">/</span>
+          </div>
+          <div class="file-actions">
+            <button class="btn btn-small btn-secondary" onclick="listFiles(currentPath)">Refresh</button>
+            <button class="btn btn-small btn-secondary" onclick="uploadFile()">Upload</button>
+            <input type="file" id="file-upload-input" style="display:none" onchange="handleFileSelected(event)">
+          </div>
+          <div id="file-list"></div>
+          <div id="file-progress" style="display:none;">
+            <div class="progress-bar"><div class="progress-fill" id="file-progress-fill" style="width:0%"></div></div>
+            <div class="progress-text" id="file-progress-text">0%</div>
+          </div>
+        </div>
+
+        <!-- Apps Tab -->
+        <div class="tab-panel" id="tab-apps">
+          <input class="app-search" id="app-search" type="text" placeholder="Search apps..." oninput="filterApps(this.value)">
+          <div id="app-grid" class="app-grid"></div>
+        </div>
+
+        <!-- Info Tab -->
+        <div class="tab-panel" id="tab-info">
+          <div id="info-content">
+            <p style="color:var(--text-dim);font-size:13px;">Waiting for device info...</p>
+          </div>
+        </div>
+
+        <!-- Camera Tab -->
+        <div class="tab-panel" id="tab-camera">
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <button class="btn btn-small btn-secondary" onclick="startCamera('front')">Front Camera</button>
+            <button class="btn btn-small btn-secondary" onclick="startCamera('rear')">Rear Camera</button>
+            <button class="btn btn-small btn-danger" onclick="stopCamera()">Stop</button>
+          </div>
+          <canvas id="camera-canvas" style="width:100%;border-radius:var(--radius);background:#000;display:none;"></canvas>
+          <p id="camera-status" style="color:var(--text-dim);font-size:13px;">Camera not active</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/websocket-client.js"></script>
+  <script src="/js/screen-viewer.js"></script>
+  <script src="/js/input-handler.js"></script>
+  <script src="/js/control-panel.js"></script>
+  <script src="/js/file-browser.js"></script>
+  <script src="/js/app-launcher.js"></script>
+  <script src="/js/clipboard-sync.js"></script>
+  <script src="/js/info-panel.js"></script>
+  <script>
+    const token = localStorage.getItem("authToken");
+    const baseUrl = localStorage.getItem("serverUrl")?.replace(/\/+$/, "");
+    const params = new URLSearchParams(window.location.search);
+    const deviceId = params.get("device");
+
+    if (!token || !baseUrl || !deviceId) {
+      window.location.href = "/";
+    }
+
+    function init() {
+      connectWebSocket(deviceId, token);
+      initScreenViewer();
+      initInputHandler();
+      initControlPanel();
+      initFileBrowser();
+      initAppLauncher();
+      initClipboardSync();
+      initInfoPanel();
+    }
+
+    document.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>

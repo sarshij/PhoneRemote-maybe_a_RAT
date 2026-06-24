@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phone Remote (Local)</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0f0f13;color:#e0e0e8;font-family:-apple-system,BlinkMacSystemFont,sans-serif;height:100vh;display:flex;flex-direction:column}
+#screen-wrap{flex:1;display:flex;align-items:center;justify-content:center;background:#000;position:relative;overflow:hidden}
+#screen{max-width:100%;max-height:100%;cursor:crosshair;image-rendering:auto}
+#fps{position:absolute;top:8px;left:8px;font-size:12px;color:#808090;background:rgba(0,0,0,0.7);padding:2px 8px;border-radius:3px;font-family:monospace;pointer-events:none}
+#sidebar{height:56px;background:#14141c;border-top:1px solid #2a2a3a;display:flex;align-items:center;padding:0 12px;gap:6px;flex-shrink:0;overflow-x:auto}
+.btn{padding:8px 14px;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap;background:#2a2a3a;color:#e0e0e8;transition:all .15s}
+.btn:active{transform:scale(0.95)}
+.btn-primary{background:#6c5ce7;color:#fff}
+.btn-danger{background:#ff4d4f;color:#fff}
+#status{font-size:12px;color:#808090;margin-left:auto;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="screen-wrap">
+<canvas id="screen"></canvas>
+<div id="fps">0 fps</div>
+</div>
+<div id="sidebar">
+<button class="btn" onclick="cmd('go_back')">◀ Back</button>
+<button class="btn" onclick="cmd('go_home')">● Home</button>
+<button class="btn" onclick="cmd('recent_apps')">☰ Recent</button>
+<button class="btn" onclick="cmd('power')">⏻ Power</button>
+<button class="btn" onclick="cmd('rotate')">↻ Rotate</button>
+<button class="btn btn-primary" id="pauseBtn" onclick="togglePause()">⏸ Pause</button>
+<span id="status">Connected</span>
+</div>
+<script>
+var ws=new WebSocket("ws://"+location.host+"/ws");
+var canvas=document.getElementById("screen"),ctx=canvas.getContext("2d");
+var paused=false,frames=0,fps=0,pw=1080,ph=1920,frameBuf=null;
+setInterval(function(){fps=frames;frames=0;document.getElementById("fps").textContent=fps+" fps"},1000);
+ws.onmessage=function(e){
+if(e.data instanceof Blob&&!paused){
+e.data.arrayBuffer().then(function(b){
+var v=new DataView(b),seq=v.getUint32(0),w=v.getUint32(4),h=v.getUint32(8);
+pw=w;ph=h;
+createImageBitmap(new Blob([b.slice(12)],{type:"image/jpeg"})).then(function(bit){
+frameBuf=bit;draw();bit.close();frames++;
+}).catch(function(){});
+});
+}else{
+try{var m=JSON.parse(e.data);if(m.type==="command_result"&&!m.success)console.warn("Cmd fail:",m.error)}catch(ex){}
+}
+};
+function draw(){if(!frameBuf)return;ctx.clearRect(0,0,canvas.width,canvas.height);
+var s=Math.min(canvas.width/pw,canvas.height/ph);
+var w=pw*s,h=ph*s,x=(canvas.width-w)/2,y=(canvas.height-h)/2;
+ctx.drawImage(frameBuf,x,y,w,h);}
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight-56;draw()}
+window.addEventListener("resize",resize);resize();
+function uid(){return"c"+Date.now()+"_"+Math.random().toString(36).slice(2,6)}
+function cmd(a,p){ws.send(JSON.stringify({type:"command",id:uid(),action:a,...(p||{})}))}
+canvas.addEventListener("click",function(e){
+var r=canvas.getBoundingClientRect(),s=Math.min(canvas.width/pw,canvas.height/ph);
+var ox=(canvas.width-pw*s)/2,oy=(canvas.height-ph*s)/2;
+var x=Math.round((e.clientX-r.left-ox)/s),y=Math.round((e.clientY-r.top-oy)/s);
+x=Math.max(0,Math.min(x,pw-1));y=Math.max(0,Math.min(y,ph-1));
+cmd("tap",{x:x,y:y});
+});
+canvas.addEventListener("contextmenu",function(e){e.preventDefault();cmd("go_back")});
+document.addEventListener("keydown",function(e){
+if(e.ctrlKey&&e.shiftKey){
+e.preventDefault();
+if(e.key==="B"||e.key==="b")cmd("go_back");
+else if(e.key==="H"||e.key==="h")cmd("go_home");
+else if(e.key==="R"||e.key==="r")cmd("recent_apps");
+else if(e.key==="P"||e.key==="p")cmd("power");
+return;
+}
+if(e.key.length===1&&e.target.tagName!=="INPUT")cmd("type_text",{text:e.key});
+});
+function togglePause(){paused=!paused;document.getElementById("pauseBtn").textContent=paused?"▶ Resume":"⏸ Pause"}
+</script>
+</body>
+</html>

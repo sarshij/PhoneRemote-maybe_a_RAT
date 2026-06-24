@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Phone Remote</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="dashboard">
+    <div class="dashboard-header">
+      <div>
+        <h1>Phone Remote</h1>
+        <span class="hint" id="connection-hint">Connected to server</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span id="server-indicator" style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-dim);">
+          <span class="status-dot online"></span> Online
+        </span>
+        <button class="btn btn-secondary btn-small" onclick="refreshDevices()">Refresh</button>
+        <button class="btn btn-secondary btn-small" onclick="disconnect()">Disconnect</button>
+      </div>
+    </div>
+    <div class="device-list" id="device-list">
+      <div class="no-devices">
+        <h2>No devices found</h2>
+        <p>Register your phone from the Android app first, or click Refresh.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem("authToken");
+    const baseUrl = localStorage.getItem("serverUrl")?.replace(/\/+$/, "");
+
+    if (!token || !baseUrl) {
+      window.location.href = "/";
+    }
+
+    let pollInterval;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      refreshDevices();
+      pollInterval = setInterval(refreshDevices, 5000);
+    });
+
+    function refreshDevices() {
+      fetch(baseUrl + "/api/devices", {
+        headers: { "Authorization": "Bearer " + token }
+      })
+        .then(res => {
+          if (!res.ok) throw new Error("Not authorized");
+          return res.json();
+        })
+        .then(devices => renderDevices(devices))
+        .catch(() => {
+          document.getElementById("connection-hint").textContent = "Connection lost. Reconnecting...";
+        });
+    }
+
+    function renderDevices(devices) {
+      const container = document.getElementById("device-list");
+
+      if (!devices || devices.length === 0) {
+        container.innerHTML = `
+          <div class="no-devices">
+            <h2>No devices connected</h2>
+            <p>Open the Android app and connect to this server to see your phone here.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = devices.map(d => {
+        const battery = parseInt(d.battery) || 0;
+        const batteryClass = battery < 20 ? "critical" : battery < 40 ? "low" : "";
+        const online = d.online;
+        return `
+          <div class="device-card">
+            <div class="card-header">
+              <span class="device-name">${escapeHtml(d.name)}</span>
+              <span class="status-dot ${online ? 'online' : 'offline'}"></span>
+            </div>
+            <div class="device-meta">
+              <span>${escapeHtml(d.model || 'Unknown model')}</span>
+              <span>Android ${escapeHtml(d.androidVersion || '?')}</span>
+            </div>
+            ${online ? `
+              <div class="battery-bar">
+                <div class="battery-fill ${batteryClass}" style="width:${battery}%"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);margin-bottom:12px;">
+                <span>Battery: ${battery}%</span>
+                <span>Last seen: ${d.lastSeen ? new Date(d.lastSeen).toLocaleTimeString() : 'now'}</span>
+              </div>
+            ` : `
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:12px;">
+                Last seen: ${d.lastSeen ? new Date(d.lastSeen).toLocaleString() : 'Never'}
+              </div>
+            `}
+            <button class="btn btn-primary btn-small" style="width:100%;" 
+              onclick="controlDevice('${d.id}')" ${!online ? 'disabled' : ''}>
+              ${online ? 'Control Device' : 'Offline'}
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function controlDevice(deviceId) {
+      window.location.href = "/remote.html?device=" + deviceId;
+    }
+
+    function disconnect() {
+      localStorage.removeItem("authToken");
+      clearInterval(pollInterval);
+      window.location.href = "/";
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

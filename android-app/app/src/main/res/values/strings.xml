@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone Remote</string>
+    <string name="accessibility_description">Phone Remote uses AccessibilityService to execute remote commands (tap, swipe, type) and read screen content. It only works when you explicitly connect to a remote control session.</string>
+    <string name="notification_channel_name">Remote Control</string>
+    <string name="notification_channel_desc">Shows when remote control service is active</string>
+    <string name="notification_title">Phone Remote Active</string>
+    <string name="notification_remote_text">Remote mode — Connected</string>
+    <string name="notification_local_text">Local mode — Server running</string>
+    <string name="notification_idle_text">Disconnected</string>
+</resources>
